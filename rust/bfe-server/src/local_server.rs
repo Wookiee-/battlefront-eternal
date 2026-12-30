@@ -1505,6 +1505,15 @@ impl LocalDedicatedServer {
         u.flush();
     }
 
+    /// Broadcasts the current end-of-round chooser or map-vote state to all connected
+    /// players. `mode` is `"chooser"` or `"vote"`; `selected` is the winning map once
+    /// known. Clients render the compact chooser or the 4x5 vote grid from this event.
+    pub fn map_choice(&self, mode: &str, maps: &[String], selected: Option<&str>) {
+        let Ok(mut u) = self.udp.lock() else { return };
+        u.broadcast_events(&crate::udp_server::map_choice_event(mode, maps, selected));
+        u.flush();
+    }
+
     /// Returns per-player status and network diagnostics (`stats`).
     pub fn stats(&self) -> Vec<Value> {
         self.udp.lock().map(|mut u| u.stats()).unwrap_or_default()

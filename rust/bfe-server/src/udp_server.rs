@@ -441,6 +441,18 @@ pub fn match_event(query: &str, delay_ms: u64) -> Value {
     json!({ "type": "match", "query": query, "delayMs": delay_ms })
 }
 
+/// The end-of-round map chooser or vote state: `mode` is `"chooser"` or `"vote"`,
+/// `maps` are the prepared map ids offered, and `selected` is the chosen winner
+/// when known. Clients render the chooser or vote grid from this event.
+pub fn map_choice_event(mode: &str, maps: &[String], selected: Option<&str>) -> Value {
+    json!({
+        "type": "mapChoice",
+        "mode": mode,
+        "maps": maps,
+        "selected": selected,
+    })
+}
+
 /// The refusal of a client whose discovery described a match that has ended.
 pub const MATCH_CHANGED: &str = "match-changed";
 
