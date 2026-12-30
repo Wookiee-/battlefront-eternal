@@ -1,0 +1,21 @@
+name: Cargo Check
+
+on:
+  push:
+    branches: [test, main]
+  pull_request:
+    branches: [test, main]
+  workflow_dispatch:
+
+jobs:
+  cargo-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cargo check (bfe-server)
+        working-directory: rust
+        run: cargo check --locked -p bfe-server
+      - name: Cargo test (bfe-server config)
+        working-directory: rust
+        run: cargo test --locked -p bfe-server config:: 2>/dev/null || cargo test --locked -p bfe-server

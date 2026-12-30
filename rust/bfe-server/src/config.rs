@@ -299,6 +299,12 @@ pub struct ServerConfig {
     /// Play the rotation in a random order (`randomize`, both games' dedicated-server option): shuffled
     /// once each time the service starts; config.json keeps the operator's order. Off by default.
     pub randomize: bool,
+    /// Show the compact end-of-round map chooser (`mapChooser`): Random 2004 / Play Again / Random 2005.
+    /// Off by default, so stock rotation behavior is preserved unless enabled.
+    pub map_chooser: bool,
+    /// Show the end-of-round map vote grid (`mapVote`): players vote on the next prepared map.
+    /// Off by default, so stock rotation behavior is preserved unless enabled.
+    pub map_vote: bool,
     /// Seconds between the spawn waves of a Battlefront II battle (`spawnWave`, 0 to 30). The 2005
     /// game spawns every team of a network battle in waves 15 s apart, the default here; 0 lets a
     /// player spawn as soon as he is ready (bots keep the mission's own wave). Other than 15 it adds
@@ -419,6 +425,8 @@ impl Default for ServerConfig {
             friendly_fire: true,
             spawn_protection: 0,
             randomize: false,
+            map_chooser: false,
+            map_vote: false,
             spawn_wave: DEFAULT_SPAWN_WAVE,
             record_players: true,
             min_players: 0,
@@ -647,6 +655,12 @@ impl ServerConfig {
         if let Some(b) = flag("randomize", &mut bad) {
             cfg.randomize = b;
         }
+        if let Some(b) = flag("mapChooser", &mut bad) {
+            cfg.map_chooser = b;
+        }
+        if let Some(b) = flag("mapVote", &mut bad) {
+            cfg.map_vote = b;
+        }
         if let Some(n) = number("spawnWave", 0..=30, &mut bad) {
             cfg.spawn_wave = n as u8;
         }
@@ -762,6 +776,8 @@ impl ServerConfig {
             "friendlyFire",
             "spawnProtection",
             "randomize",
+            "mapChooser",
+            "mapVote",
             "spawnWave",
             "recordPlayers",
             "minPlayers",
@@ -909,6 +925,12 @@ impl ServerConfig {
         }
         if self.randomize {
             map.insert("randomize".to_string(), Value::Bool(true));
+        }
+        if self.map_chooser {
+            map.insert("mapChooser".to_string(), Value::Bool(true));
+        }
+        if self.map_vote {
+            map.insert("mapVote".to_string(), Value::Bool(true));
         }
         if self.spawn_wave != DEFAULT_SPAWN_WAVE {
             map.insert("spawnWave".to_string(), json!(self.spawn_wave));
