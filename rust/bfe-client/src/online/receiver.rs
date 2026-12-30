@@ -185,6 +185,14 @@ struct Message<'a> {
     #[serde(default)]
     delay_ms: Option<f64>,
     #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    maps: Vec<String>,
+    #[serde(default)]
+    selected: Option<String>,
+    #[serde(default)]
+    votes: Vec<u32>,
+    #[serde(default)]
     received: Ids,
     #[serde(default)]
     results: Results,
@@ -393,6 +401,14 @@ fn install_asteroids(current: &mut Option<bfe_sim::wire::world_anim::asteroids::
     Ok(())
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct MapChoiceState {
+    pub mode: String,
+    pub maps: Vec<String>,
+    pub selected: Option<String>,
+    pub votes: Vec<u32>,
+}
+
 pub struct Receiver {
     pub(crate) recording: Option<super::recording::Recording>,
     pub(crate) space: Option<crate::local::space::History>,
@@ -422,6 +438,8 @@ pub struct Receiver {
     pub chat: bfe_battle_ui::ChatLog,
     flight: bfe_sim::prediction::corrections::FlightState,
     pub next_match: Option<super::rotation::NextMatch>,
+    /// End-of-round chooser / vote state announced by the server.
+    pub map_choice: Option<MapChoiceState>,
     /// The checked plan of the 2005 match this client plays; none in a 2004 battle.
     pub swbf2_plan: Option<bfe_sim::wire::revisions::Plan>,
     /// A 2005 match's flight ceiling in metres, from its welcome: what
@@ -601,6 +619,7 @@ impl Receiver {
                 ..Default::default()
             },
             next_match: None,
+            map_choice: None,
             swbf2_plan: None,
             flight_ceiling: None,
             landing_regions: Vec::new(),
@@ -1804,11 +1823,20 @@ impl Receiver {
                 }
             }
             "match" => {
+                self.map_choice = None;
                 // A refused announcement also ends the one it replaces: nothing pending stays.
                 if let Err(error) = super::rotation::NextMatch::announce(&mut self.next_match, m.query.unwrap_or_default(), m.delay_ms, now) {
                     self.next_match = None;
                     self.fault = Some(error);
                 }
+            }
+            "mapChoice" => {
+                self.map_choice = Some(MapChoiceState {
+                    mode: m.mode.clone().unwrap_or_default(),
+                    maps: m.maps.clone(),
+                    selected: m.selected.clone(),
+                    votes: m.votes.clone(),
+                });
             }
             "ping" => {
                 // A paused receiver retains a bounded heartbeat batch. A full
@@ -1966,10 +1994,19 @@ impl Receiver {
                 }
             }
             "match" => {
+                self.map_choice = None;
                 if let Err(error) = super::rotation::NextMatch::announce(&mut self.next_match, m.query.unwrap_or_default(), m.delay_ms, now) {
                     self.next_match = None;
                     self.fault = Some(error);
                 }
+            }
+            "mapChoice" => {
+                self.map_choice = Some(MapChoiceState {
+                    mode: m.mode.clone().unwrap_or_default(),
+                    maps: m.maps.clone(),
+                    selected: m.selected.clone(),
+                    votes: m.votes.clone(),
+                });
             }
             "ping" => {
                 if self.pong_count == self.pongs.len() {

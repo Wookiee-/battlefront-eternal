@@ -91,6 +91,10 @@ impl Rotation {
         self.next.is_some()
     }
 
+    pub fn current_index(&self) -> usize {
+        self.index
+    }
+
     /// A completed round advances; operator restart reloads the current entry.
     /// Match main.js ROTATION_DELAY_MS bounds and RESTART_DELAY_MS exactly.
     pub fn schedule(
@@ -107,13 +111,42 @@ impl Rotation {
         }
         let sequential = (self.index + usize::from(advance)) % config.rotation.len();
         let selected = if advance && (config.map_chooser || config.map_vote) {
-            // Chooser/vote mode: the next battle is not the saved rotation's next entry.
-            // The concrete map is supplied by the chooser/vote layer; this hook picks
-            // from the rotation as a safe fallback until that layer is wired in.
             random_below(config.rotation.len())
         } else {
             sequential
         };
+        self.schedule_at(config, selected, advance, now)
+    }
+
+    /// Schedule a specific rotation entry (chosen by the end-of-round chooser or vote).
+    pub fn schedule_chosen(
+        &mut self,
+        config: &ServerConfig,
+        chosen_entry: &str,
+        advance: bool,
+        now: Instant,
+    ) -> Result<&PendingMatch, String> {
+        if self.next.is_some() {
+            return Err("Battle rotation already scheduled".into());
+        }
+        if config.rotation.is_empty() {
+            return Err("No battle in the rotation".into());
+        }
+        let selected = config
+            .rotation
+            .iter()
+            .position(|e| e == chosen_entry)
+            .unwrap_or_else(|| (self.index + usize::from(advance)) % config.rotation.len());
+        self.schedule_at(config, selected, advance, now)
+    }
+
+    fn schedule_at(
+        &mut self,
+        config: &ServerConfig,
+        selected: usize,
+        advance: bool,
+        now: Instant,
+    ) -> Result<&PendingMatch, String> {
         let index = present_from(config, selected);
         let mut active = config.clone();
         active.rotation.rotate_left(index);

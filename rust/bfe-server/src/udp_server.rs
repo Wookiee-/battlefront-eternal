@@ -154,6 +154,16 @@ pub enum WorldPeerEvent {
     Resync {
         id: String,
     },
+    /// A client voted for a map in the end-of-round vote.
+    MapVote {
+        id: String,
+        map: String,
+    },
+    /// A client chose an option in the end-of-round chooser.
+    MapChoice {
+        id: String,
+        choice: String,
+    },
 }
 
 /// What became of a relay allocation opened with [`UdpGameServer::open_relay`].
@@ -444,12 +454,13 @@ pub fn match_event(query: &str, delay_ms: u64) -> Value {
 /// The end-of-round map chooser or vote state: `mode` is `"chooser"` or `"vote"`,
 /// `maps` are the prepared map ids offered, and `selected` is the chosen winner
 /// when known. Clients render the chooser or vote grid from this event.
-pub fn map_choice_event(mode: &str, maps: &[String], selected: Option<&str>) -> Value {
+pub fn map_choice_event(mode: &str, maps: &[String], selected: Option<&str>, votes: Option<&[u32]>) -> Value {
     json!({
         "type": "mapChoice",
         "mode": mode,
         "maps": maps,
         "selected": selected,
+        "votes": votes.unwrap_or(&[]),
     })
 }
 
@@ -1477,6 +1488,24 @@ impl UdpGameServer {
                             SessionAction::ResyncState => {
                                 events.push(WorldPeerEvent::Resync {
                                     id: peer_id.clone(),
+                                });
+                            }
+                            SessionAction::MapVote { map } => {
+                                if connected.watching || connected.sitting_out.is_some() {
+                                    continue;
+                                }
+                                events.push(WorldPeerEvent::MapVote {
+                                    id: peer_id.clone(),
+                                    map,
+                                });
+                            }
+                            SessionAction::MapChoice { choice } => {
+                                if connected.watching || connected.sitting_out.is_some() {
+                                    continue;
+                                }
+                                events.push(WorldPeerEvent::MapChoice {
+                                    id: peer_id.clone(),
+                                    choice,
                                 });
                             }
                             SessionAction::ForwardInput(bytes) => {

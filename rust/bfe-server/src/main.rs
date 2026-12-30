@@ -848,21 +848,147 @@ fn serve(directory: &Path, operator_port: u16, rules: &cli::RuleFlags) -> Result
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .is_some_and(|local| local.finished.load(Ordering::Acquire));
-        if !rotation.pending() && (restart || finished) {
-            match rotation.schedule(&config, !restart, now) {
-                Ok(next) => {
-                    control.rotating.store(true, Ordering::Release);
-                    if let Some(local) = control.local.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-                        local.match_rotate(&next.query, next.delay_ms);
+        if !rotation.pending() {
+            if restart {
+                match rotation.schedule(&config, false, now) {
+                    Ok(next) => {
+                        control.rotating.store(true, Ordering::Release);
+                        if let Some(local) = control.local.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                            local.match_rotate(&next.query, next.delay_ms);
+                        }
+                        eprintln!(
+                            "battle rotation scheduled: query={} delayMs={}",
+                            next.query, next.delay_ms
+                        );
                     }
-                    eprintln!(
-                        "battle rotation scheduled: query={} delayMs={}",
-                        next.query, next.delay_ms
-                    );
+                    Err(err) => {
+                        *control.error.write().unwrap_or_else(|e| e.into_inner()) = Some(err.clone());
+                        eprintln!("battle rotation failed: {err}");
+                    }
                 }
-                Err(err) => {
-                    *control.error.write().unwrap_or_else(|e| e.into_inner()) = Some(err.clone());
-                    eprintln!("battle rotation failed: {err}");
+            } else if finished && (config.map_chooser || config.map_vote) {
+                // Open the end-of-round chooser / vote round once.
+                if let Some(local) = control.local.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                    let round = Arc::clone(&local.map_choice_round);
+                    let mut r = round.lock().unwrap_or_else(|e| e.into_inner());
+                    if !r.open && !r.settled {
+                        let mode = if config.map_chooser { "chooser" } else { "vote" };
+                        let options: Vec<String> = if config.map_chooser {
+                            vec!["random2004".to_string(), "again".to_string(), "random2005".to_string()]
+                        } else {
+                            config.rotation.iter().take(20).cloned().collect()
+                        };
+                        r.open = true;
+                        r.mode = mode.to_string();
+                        r.options = options.clone();
+                        r.votes = vec![0; options.len()];
+                        r.voters.clear();
+                        r.selected = None;
+                        r.settled = false;
+                        r.deadline = Some(now + Duration::from_secs(20));
+                        drop(r);
+                        local.map_choice(mode, &options, None, None);
+                    }
+                }
+                // Poll for settlement.
+                let mut settled_choice: Option<String> = None;
+                if let Some(local) = control.local.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                    let round = Arc::clone(&local.map_choice_round);
+                    let mut r = round.lock().unwrap_or_else(|e| e.into_inner());
+                    if r.open && !r.settled {
+                        if r.deadline.map(|d| now >= d).unwrap_or(false) {
+                            let mut best = 0usize;
+                            for i in 1..r.votes.len() {
+                                if r.votes[i] > r.votes[best] {
+                                    best = i;
+                                }
+                            }
+                            r.selected = r.options.get(best).cloned();
+                            r.settled = true;
+                            r.open = false;
+                        }
+                    }
+                    if r.settled {
+                        settled_choice = r.selected.clone();
+                    }
+                }
+                if let Some(choice) = settled_choice {
+                    let chosen_entry = if config.map_chooser {
+                        match choice.as_str() {
+                            "again" => config
+                                .rotation
+                                .get(rotation.current_index())
+                                .cloned()
+                                .unwrap_or_else(|| {
+                                    config.rotation.first().cloned().unwrap_or_default()
+                                }),
+                            "random2004" => {
+                                let candidates: Vec<&String> =
+                                    config.rotation.iter().filter(|e| e.starts_with("swbf1/")).collect();
+                                if candidates.is_empty() {
+                                    config.rotation.first().cloned().unwrap_or_default()
+                                } else {
+                                    candidates[rotation::random_below(candidates.len())].clone()
+                                }
+                            }
+                            "random2005" => {
+                                let candidates: Vec<&String> =
+                                    config.rotation.iter().filter(|e| e.starts_with("swbf2/")).collect();
+                                if candidates.is_empty() {
+                                    config.rotation.first().cloned().unwrap_or_default()
+                                } else {
+                                    candidates[rotation::random_below(candidates.len())].clone()
+                                }
+                            }
+                            _ => choice.clone(),
+                        }
+                    } else {
+                        choice.clone()
+                    };
+                    match rotation.schedule_chosen(&config, &chosen_entry, true, now) {
+                        Ok(next) => {
+                            control.rotating.store(true, Ordering::Release);
+                            if let Some(local) = control.local.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                                local.match_rotate(&next.query, next.delay_ms);
+                                let opts: Vec<String> = if config.map_chooser {
+                                    vec!["random2004".to_string(), "again".to_string(), "random2005".to_string()]
+                                } else {
+                                    config.rotation.iter().take(20).cloned().collect()
+                                };
+                                local.map_choice(
+                                    if config.map_chooser { "chooser" } else { "vote" },
+                                    &opts,
+                                    Some(&chosen_entry),
+                                    None,
+                                );
+                            }
+                            eprintln!(
+                                "battle rotation scheduled: query={} delayMs={}",
+                                next.query, next.delay_ms
+                            );
+                        }
+                        Err(err) => {
+                            *control.error.write().unwrap_or_else(|e| e.into_inner()) = Some(err.clone());
+                            eprintln!("battle rotation failed: {err}");
+                        }
+                    }
+                }
+            } else if finished {
+                match rotation.schedule(&config, true, now) {
+                    Ok(next) => {
+                        control.rotating.store(true, Ordering::Release);
+                        if let Some(local) = control.local.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                            local.match_rotate(&next.query, next.delay_ms);
+                        }
+                        eprintln!(
+                            "battle rotation scheduled: query={} delayMs={}",
+                            next.query, next.delay_ms
+                        );
+                    }
+                    Err(err) => {
+                        *control.error.write().unwrap_or_else(|e| e.into_inner()) = Some(err.clone());
+                        eprintln!("battle rotation failed: {err}");
+                    }
                 }
             }
         }

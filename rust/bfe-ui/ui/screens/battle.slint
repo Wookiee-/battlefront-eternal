@@ -15,6 +15,7 @@ import { PopupBox } from "../components/dialog.slint";
 import { InputField, MessageField } from "../components/field.slint";
 import { PageToggle } from "../components/option-row.slint";
 import { Surface } from "../components/surface.slint";
+import { MapChooserPanel, MapChoice } from "map-chooser.slint";
 import { CountMotionModel, SpawnWaveCount } from "../components/spawn-count.slint";
 import { ThemePicker } from "main.slint";
 import { OptionsModel, OptionsScreenHost, OptionsModalOverlay } from "options.slint";
@@ -89,6 +90,10 @@ export global BattleModel {
     in-out property <bool> scoreboard-visible: false;
     in-out property <bool> classic-score-visible: false;
     in-out property <bool> pause-open: false;
+    in-out property <bool> map-chooser-open: false;
+    in-out property <bool> map-chooser-voting: false;
+    in-out property <[MapChoice]> map-choices: [];
+    callback map-chosen(int);
     in-out property <bool> waiting-prompt-visible: false;
     // A line from the server in the middle of the screen (its "Waiting for players ..." while the
     // battle waits for its Min Players to Start); empty: none.
@@ -1575,6 +1580,16 @@ export component BattleScreen inherits Rectangle {
         y: 0px;
         width: parent.width;
         height: parent.height;
+    }
+
+    if BattleModel.map-chooser-open : MapChooserPanel {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        maps: BattleModel.map-choices;
+        voting: BattleModel.map-chooser-voting;
+        chosen(i) => { BattleModel.map-chosen(i); }
     }
 
 }

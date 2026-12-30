@@ -43,6 +43,10 @@ pub enum SessionAction {
     EdgeAck(Value),
     /// Request a full snapshot baseline reset for this client (`resync` in `GameSession.message`).
     ResyncState,
+    /// Client voted for a map in the end-of-round vote (`mapVote`).
+    MapVote { map: String },
+    /// Client chose an option in the end-of-round chooser (`mapChoice`).
+    MapChoice { choice: String },
     /// Forward a validated, rate-limited `BNI1` or `BNA1` binary datagram to the world host (`WorldRouter.input`).
     ForwardInput(Vec<u8>),
 }
@@ -304,6 +308,14 @@ impl GameSessionState {
                 Vec::new()
             }
             "resync" if self.started && self.allow_resync(now_ms) => vec![SessionAction::ResyncState],
+            "mapVote" => {
+                let map = obj.get("map").and_then(Value::as_str).unwrap_or_default().to_string();
+                if map.is_empty() { Vec::new() } else { vec![SessionAction::MapVote { map }] }
+            }
+            "mapChoice" => {
+                let choice = obj.get("choice").and_then(Value::as_str).unwrap_or_default().to_string();
+                if choice.is_empty() { Vec::new() } else { vec![SessionAction::MapChoice { choice }] }
+            }
             "edge-ack" | "entity-edge-ack" => vec![SessionAction::EdgeAck(msg)],
             "record" => {
                 let Ok((kind, revision, body)) = bfe_sim::wire::revisions::read_record(&msg) else {

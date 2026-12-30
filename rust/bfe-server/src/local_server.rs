@@ -55,6 +55,7 @@ struct WorldLoop {
     record_to: Option<std::path::PathBuf>,
     manage_replays: bool,
     show_names: bool,
+    map_choice_round: Arc<Mutex<MapChoiceRound>>,
 }
 
 /// The game's words to a player whose battle waits for more players.
@@ -367,6 +368,19 @@ pub fn loading_info(mut answer: Value, next: Option<&str>) -> Value {
     answer
 }
 
+/// Shared end-of-round chooser / vote state for one battle.
+#[derive(Default)]
+pub struct MapChoiceRound {
+    pub open: bool,
+    pub mode: String,
+    pub options: Vec<String>,
+    pub votes: Vec<u32>,
+    pub voters: std::collections::BTreeSet<String>,
+    pub selected: Option<String>,
+    pub deadline: Option<Instant>,
+    pub settled: bool,
+}
+
 /// Running local dedicated server instance (`export async function startLocalServer`).
 pub struct LocalDedicatedServer {
     pub family: bfe_family::GameFamily,
@@ -395,6 +409,8 @@ pub struct LocalDedicatedServer {
     /// The battle's hold on the composed root it is played from (none for an unmodded one): kept
     /// while the battle runs, so no trim or prune takes it away.
     root_hold: Option<bfe_content::mods::OverlayHold>,
+    /// Shared end-of-round chooser / vote state for this battle.
+    pub map_choice_round: Arc<Mutex<MapChoiceRound>>,
 }
 
 // Leaving the battle thread invalidates readiness, including during unwinding.
@@ -408,7 +424,7 @@ impl Drop for BattleReadiness<'_> {
 
 fn released_world_loop(w: &mut NativeWorldHost, state: WorldLoop) {
     let WorldLoop { udp_c, info_c, tick_c, finished_c, world_ticks_c, stop_c, world_rx, server_id, server_name,
-        content_for_tick, rotation, auto_spawn, auto_assign_teams, browser_c, is_banned, max_players, actual_port, min_players, bot_hold, record_to, manage_replays, show_names } = state;
+        content_for_tick, rotation, auto_spawn, auto_assign_teams, browser_c, is_banned, max_players, actual_port, min_players, bot_hold, record_to, manage_replays, show_names, map_choice_round } = state;
     world_ticks_c.requested.store(record_to.is_some(), Ordering::Relaxed);
     let mut recording = record_to.as_deref().and_then(|dir|crate::replay::start(w, dir, show_names, manage_replays));
     let mut hold = StartHold::new(min_players, bot_hold);
@@ -570,6 +586,31 @@ fn released_world_loop(w: &mut NativeWorldHost, state: WorldLoop) {
                     WorldPeerEvent::Resync { id } => {
                         w.handle_resync(&id, now_ms);
                     }
+                    WorldPeerEvent::MapVote { id, map } => {
+                        if let Ok(mut r) = map_choice_round.lock() {
+                            if r.open && !r.voters.contains(&id) {
+                                if let Some(idx) = r.options.iter().position(|m| m == &map) {
+                                    r.voters.insert(id);
+                                    if idx < r.votes.len() { r.votes[idx] = r.votes[idx].saturating_add(1); }
+                                }
+                            }
+                        }
+                    }
+                    WorldPeerEvent::MapChoice { id, choice } => {
+                        if let Ok(mut r) = map_choice_round.lock() {
+                            if r.open && !r.voters.contains(&id) {
+                                // choice may be index or option label
+                                let idx = choice.parse::<usize>().ok()
+                                    .or_else(|| r.options.iter().position(|o| o == &choice));
+                                if let Some(idx) = idx {
+                                    if idx < r.options.len() {
+                                        r.voters.insert(id);
+                                        if idx < r.votes.len() { r.votes[idx] = r.votes[idx].saturating_add(1); }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -696,7 +737,7 @@ fn released_world_loop(w: &mut NativeWorldHost, state: WorldLoop) {
 
 fn swbf2_world_loop(w: &mut NativeWorldHost, state: WorldLoop) {
     let WorldLoop { udp_c, info_c, tick_c, finished_c, world_ticks_c, stop_c, world_rx, server_id, server_name,
-        content_for_tick, rotation, auto_spawn, auto_assign_teams, browser_c, is_banned, max_players, actual_port, min_players, bot_hold, record_to, manage_replays, show_names } = state;
+        content_for_tick, rotation, auto_spawn, auto_assign_teams, browser_c, is_banned, max_players, actual_port, min_players, bot_hold, record_to, manage_replays, show_names, map_choice_round } = state;
     world_ticks_c.requested.store(record_to.is_some(), Ordering::Relaxed);
     let mut recording = record_to.as_deref().and_then(|dir|crate::replay::start(w, dir, show_names, manage_replays));
     let mut hold = StartHold::new(min_players, bot_hold);
@@ -843,6 +884,31 @@ fn swbf2_world_loop(w: &mut NativeWorldHost, state: WorldLoop) {
                     }
                     WorldPeerEvent::Resync { id } => {
                         w.handle_resync(&id, now_ms);
+                    }
+                    WorldPeerEvent::MapVote { id, map } => {
+                        if let Ok(mut r) = map_choice_round.lock() {
+                            if r.open && !r.voters.contains(&id) {
+                                if let Some(idx) = r.options.iter().position(|m| m == &map) {
+                                    r.voters.insert(id);
+                                    if idx < r.votes.len() { r.votes[idx] = r.votes[idx].saturating_add(1); }
+                                }
+                            }
+                        }
+                    }
+                    WorldPeerEvent::MapChoice { id, choice } => {
+                        if let Ok(mut r) = map_choice_round.lock() {
+                            if r.open && !r.voters.contains(&id) {
+                                // choice may be index or option label
+                                let idx = choice.parse::<usize>().ok()
+                                    .or_else(|| r.options.iter().position(|o| o == &choice));
+                                if let Some(idx) = idx {
+                                    if idx < r.options.len() {
+                                        r.voters.insert(id);
+                                        if idx < r.votes.len() { r.votes[idx] = r.votes[idx].saturating_add(1); }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1164,6 +1230,7 @@ impl LocalDedicatedServer {
         let info_snapshot = Arc::new(RwLock::new(initial_info));
 
         let ready = Arc::new(AtomicBool::new(false));
+        let map_choice_round = Arc::new(Mutex::new(MapChoiceRound::default()));
         let tick = Arc::new(AtomicU64::new(0));
         let finished = Arc::new(AtomicBool::new(false));
         let world_ticks = Arc::new(WorldTickCounters::default());
@@ -1199,6 +1266,7 @@ impl LocalDedicatedServer {
             manage_replays: config.manage_replays,
             record_to: config.record_replays.then(||config.replay_directory.clone().unwrap_or_else(||crate::config::state_dir().join("replays"))),
             show_names: config.show_names,
+            map_choice_round: map_choice_round.clone(),
         };
         let running = Arc::clone(&ready);
         let tick_thread = thread::Builder::new().name("battle".into()).spawn(move || {
@@ -1253,6 +1321,7 @@ impl LocalDedicatedServer {
             tick_stop,
             tick_thread: Some(tick_thread),
             root_hold: None,
+            map_choice_round,
         })
     }
 
@@ -1290,6 +1359,7 @@ impl LocalDedicatedServer {
         // A mission's callbacks re-enter the script interpreter, which a
         // debug build gives up to 4 MiB of stack.
         let ready = Arc::new(AtomicBool::new(false));
+        let map_choice_round = Arc::new(Mutex::new(MapChoiceRound::default()));
         let running = Arc::clone(&ready);
         let tick_thread = thread::Builder::new()
             .name("battle".into())
@@ -1432,6 +1502,7 @@ impl LocalDedicatedServer {
             manage_replays: config.manage_replays,
             record_to: config.record_replays.then(||config.replay_directory.clone().unwrap_or_else(||crate::config::state_dir().join("replays"))),
             show_names: config.show_names,
+            map_choice_round: map_choice_round.clone(),
         }).map_err(|_| "battle stopped before its first tick".to_string())?;
 
         Ok(Self {
@@ -1453,6 +1524,7 @@ impl LocalDedicatedServer {
             tick_stop,
             tick_thread: Some(tick_thread),
             root_hold: None,
+            map_choice_round,
         })
     }
 
@@ -1508,9 +1580,9 @@ impl LocalDedicatedServer {
     /// Broadcasts the current end-of-round chooser or map-vote state to all connected
     /// players. `mode` is `"chooser"` or `"vote"`; `selected` is the winning map once
     /// known. Clients render the compact chooser or the 4x5 vote grid from this event.
-    pub fn map_choice(&self, mode: &str, maps: &[String], selected: Option<&str>) {
+    pub fn map_choice(&self, mode: &str, maps: &[String], selected: Option<&str>, votes: Option<&[u32]>) {
         let Ok(mut u) = self.udp.lock() else { return };
-        u.broadcast_events(&crate::udp_server::map_choice_event(mode, maps, selected));
+        u.broadcast_events(&crate::udp_server::map_choice_event(mode, maps, selected, votes));
         u.flush();
     }
 

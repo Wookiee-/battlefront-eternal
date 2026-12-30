@@ -4118,6 +4118,7 @@ impl BattleController {
         if let BattleAuthority::Online { client, .. } = &mut self.authority {
             client.poll_rotation();
             self.scoreboard_port.next_ready = client.rotation_ready;
+            self.map_chooser_open = client.receiver.map_choice.is_some();
         }
 
         // Controllers queue interface cues independently of the scene. Drain

@@ -329,6 +329,7 @@ pub(super) fn sync_battle(root: &GameUi, lists: &BattleLists, battle: &mut Battl
     let swbf2 = battle.authority.family() == bfe_family::GameFamily::Swbf2;
     root.global::<super::slint_ui::Stats2Model>().set_active(swbf2);
     bm.set_pause_open(pause_open);
+    bm.set_map_chooser_open(battle.map_chooser_open);
     bm.set_waiting_prompt_visible(waiting_prompt_visible);
     bm.set_waiting_prompt_opacity(waiting_prompt_opacity);
     // The server's waiting line while the battle waits for more players.

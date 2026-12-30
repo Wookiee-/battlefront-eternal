@@ -399,6 +399,24 @@ impl Client {
             Err("Chat could not be sent: server is not connected".into())
         }
     }
+
+    pub fn send_map_vote(&mut self, map: &str) -> Result<(), String> {
+        let msg = serde_json::json!({"type": "mapVote", "map": map}).to_string();
+        if self.endpoint.send(Lane::Events, true, msg.as_bytes()).map_err(|e| e.to_string())? {
+            Ok(())
+        } else {
+            Err("map vote could not be sent".into())
+        }
+    }
+
+    pub fn send_map_choice(&mut self, choice: &str) -> Result<(), String> {
+        let msg = serde_json::json!({"type": "mapChoice", "choice": choice}).to_string();
+        if self.endpoint.send(Lane::Events, true, msg.as_bytes()).map_err(|e| e.to_string())? {
+            Ok(())
+        } else {
+            Err("map choice could not be sent".into())
+        }
+    }
     /// Declines the hero offer currently open to this player on a 2005 server
     /// that negotiated `HERO_DECLINE`, so the authority passes the offer on to
     /// the next eligible teammate on the next tick.

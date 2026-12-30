@@ -1174,7 +1174,7 @@ impl SlintHost {
     }
     /// Whether the interface draws anything over the battle this frame.
     pub fn battle_overlay_visible(&self) -> bool {
-        !self.root.get_gameplay() || self.root.get_proof_controls() || super::slint_battle::battle_overlay_visible(&self.root)
+        !self.root.get_gameplay() || self.root.get_proof_controls() || super::slint_battle::battle_overlay_visible(&self.root) || self.root.global::<BattleModel>().get_map_chooser_open()
     }
     pub fn battle_modal_open(&self) -> bool {
         self.root.get_gameplay()

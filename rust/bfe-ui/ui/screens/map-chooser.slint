@@ -1,5 +1,8 @@
 // End-of-round map chooser and player map-vote grid, in the front end's look.
 import { Theme } from "../theme.slint";
+import { Surface } from "../components/surface.slint";
+import { PageTitle } from "../components/typography.slint";
+import { PageButton, ButtonVariant } from "../components/button.slint";
 
 export struct MapChoice {
     name: string,
@@ -28,18 +31,49 @@ export component MapChooserPanel inherits Rectangle {
         border-width: Theme.bfe-panel-border.width;
         border-radius: Theme.bfe-panel-radius;
 
-        Text {
+        PageTitle {
             x: 18px;
             y: 16px;
             text: root.voting ? "VOTE FOR NEXT MAP" : "NEXT BATTLE";
-            color: Theme.bfe-text;
-            font-family: Theme.font-family;
-            font-size: 20px;
-            font-weight: 700;
         }
 
-        // 4 across, 5 down landscape thumbnail grid.
-        GridLayout {
+        // Compact three-choice chooser (Random 2004, Play Again, Random 2005).
+        if !root.voting: VerticalLayout {
+            x: 18px;
+            y: 56px;
+            width: parent.width - 36px;
+            height: parent.height - 86px;
+            spacing: 12px;
+            alignment: center;
+
+            for label[idx] in ["Random 2004 Map", "Play Again", "Random 2005 Map"]: Rectangle {
+                height: 48px;
+                background: Theme.bfe-list-bg;
+                border-color: Theme.bfe-panel-border.color;
+                border-width: 1px;
+                border-radius: Theme.bfe-panel-radius;
+
+                Text {
+                    x: 16px;
+                    y: 0px;
+                    width: parent.width - 32px;
+                    height: parent.height;
+                    text: label;
+                    color: Theme.bfe-text;
+                    font-family: Theme.font-family;
+                    font-size: Theme.label-font-size;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    clicked => { root.chosen(idx); }
+                }
+            }
+        }
+
+        // 4 across, 5 down landscape thumbnail grid for voting.
+        if root.voting: GridLayout {
             x: 18px;
             y: 56px;
             width: parent.width - 36px;
@@ -60,7 +94,7 @@ export component MapChooserPanel inherits Rectangle {
                     width: parent.width;
                     height: parent.height * 0.62;
                     source: m.thumbnail;
-                    fit: cover;
+                    image-fit: cover;
                 }
 
                 Text {
@@ -79,7 +113,7 @@ export component MapChooserPanel inherits Rectangle {
                     x: 8px;
                     y: parent.height * 0.78;
                     width: parent.width - 16px;
-                    text: root.voting ? m.subtitle + " · " + m.votes + " votes" : m.subtitle;
+                    text: root.voting ? m.subtitle + " - " + m.votes + " votes" : m.subtitle;
                     color: Theme.bfe-text-dim;
                     font-family: Theme.font-family;
                     font-size: 11px;
