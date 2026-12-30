@@ -12,6 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig1-dev libasound2-dev libegl1 libegl-mesa0 libgl1-mesa-dri \
+            libglx-mesa0 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            libxcb-xkb1 libxcursor1 libxi6 libxinerama1 libxkbcommon0 \
+            libxkbcommon-x11-0 libxrandr2 xvfb xauth
       - uses: dtolnay/rust-toolchain@stable
       - name: Cargo check (bfe-server)
         working-directory: rust
