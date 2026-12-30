@@ -81,8 +81,8 @@ export component MapChooserPanel inherits Rectangle {
             spacing: 10px;
 
             for m[idx] in root.maps : Rectangle {
-                row: idx / 4;
-                col: idx % 4;
+                row: Math.floor(idx / 4);
+                col: Math.mod(idx, 4);
                 background: root.selected == idx ? Theme.bfe-list-selected : Theme.bfe-list-bg;
                 border-color: root.selected == idx ? Theme.bfe-accent : Theme.bfe-panel-border.color;
                 border-width: 1px;
