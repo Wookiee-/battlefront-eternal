@@ -1,0 +1,95 @@
+// End-of-round map chooser and player map-vote grid, in the front end's look.
+import { Theme } from "../theme.slint";
+
+export struct MapChoice {
+    name: string,
+    thumbnail: image,
+    subtitle: string,
+    votes: int,
+}
+
+export component MapChooserPanel inherits Rectangle {
+    in property <[MapChoice]> maps;
+    in property <int> selected: -1;
+    in property <bool> voting: false;
+    callback chosen(int);
+
+    width: 100%;
+    height: 100%;
+    background: Theme.bfe-dim;
+
+    Rectangle {
+        x: 8%;
+        y: 12%;
+        width: 84%;
+        height: 76%;
+        background: Theme.bfe-panel-bg;
+        border-color: Theme.bfe-panel-border.color;
+        border-width: Theme.bfe-panel-border.width;
+        border-radius: Theme.bfe-panel-radius;
+
+        Text {
+            x: 18px;
+            y: 16px;
+            text: root.voting ? "VOTE FOR NEXT MAP" : "NEXT BATTLE";
+            color: Theme.bfe-text;
+            font-family: Theme.font-family;
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        // 4 across, 5 down landscape thumbnail grid.
+        GridLayout {
+            x: 18px;
+            y: 56px;
+            width: parent.width - 36px;
+            height: parent.height - 86px;
+            spacing: 10px;
+            columns: 4;
+
+            for m[idx] in root.maps : Rectangle {
+                background: root.selected == idx ? Theme.bfe-list-selected : Theme.bfe-list-bg;
+                border-color: root.selected == idx ? Theme.bfe-accent : Theme.bfe-panel-border.color;
+                border-width: 1px;
+                border-radius: Theme.bfe-panel-radius;
+                clip: true;
+
+                Image {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height * 0.62;
+                    source: m.thumbnail;
+                    fit: cover;
+                }
+
+                Text {
+                    x: 8px;
+                    y: parent.height * 0.64;
+                    width: parent.width - 16px;
+                    text: m.name;
+                    color: Theme.bfe-text;
+                    font-family: Theme.font-family;
+                    font-size: 13px;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+
+                Text {
+                    x: 8px;
+                    y: parent.height * 0.78;
+                    width: parent.width - 16px;
+                    text: root.voting ? m.subtitle + " · " + m.votes + " votes" : m.subtitle;
+                    color: Theme.bfe-text-dim;
+                    font-family: Theme.font-family;
+                    font-size: 11px;
+                    overflow: elide;
+                }
+
+                TouchArea {
+                    clicked => { root.chosen(idx); }
+                }
+            }
+        }
+    }
+}
