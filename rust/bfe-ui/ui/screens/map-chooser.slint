@@ -34,7 +34,7 @@ export component MapChooserPanel inherits Rectangle {
         PageTitle {
             x: 18px;
             y: 16px;
-            text: root.voting ? "VOTE FOR NEXT MAP" : "NEXT BATTLE";
+            title: root.voting ? "VOTE FOR NEXT MAP" : "NEXT BATTLE";
         }
 
         // Compact three-choice chooser (Random 2004, Play Again, Random 2005).
@@ -79,9 +79,10 @@ export component MapChooserPanel inherits Rectangle {
             width: parent.width - 36px;
             height: parent.height - 86px;
             spacing: 10px;
-            columns: 4;
 
             for m[idx] in root.maps : Rectangle {
+                row: idx / 4;
+                col: idx % 4;
                 background: root.selected == idx ? Theme.bfe-list-selected : Theme.bfe-list-bg;
                 border-color: root.selected == idx ? Theme.bfe-accent : Theme.bfe-panel-border.color;
                 border-width: 1px;
