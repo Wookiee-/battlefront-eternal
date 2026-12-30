@@ -455,6 +455,11 @@ pub enum BattleTransition {
         /// Launch parameters and playlist for the Instant Action session.
         request: BattleRequest,
     },
+    /// Advance to a mission chosen by the end-of-round chooser or vote.
+    NextChosenBattle {
+        /// Launch parameters for the chosen battle.
+        request: BattleRequest,
+    },
     /// Restart the current Instant Action mission from tick 0.
     RestartMission {
         /// Launch parameters and playlist for the Instant Action session.

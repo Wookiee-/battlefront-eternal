@@ -4693,7 +4693,8 @@ impl StandaloneWindowApp {
                         match t {
                             // nextUrl wraps and optionally reshuffles
                             // an Instant Action playlist; quitting is a separate menu action.
-                            BattleTransition::NextPlaylistBattle { request } => {
+                            BattleTransition::NextPlaylistBattle { request }
+                            | BattleTransition::NextChosenBattle { request } => {
                                 let playlist_index = request.playlist.as_ref().map_or(0, |p| p.round);
                                 let planned = request.battle_at(playlist_index);
                                 if let Err(refused) = instant::check(planned) {
