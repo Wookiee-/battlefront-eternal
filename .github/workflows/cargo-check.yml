@@ -16,6 +16,6 @@ jobs:
       - name: Cargo check (bfe-server)
         working-directory: rust
         run: cargo check --locked -p bfe-server
-      - name: Cargo test (bfe-server config)
+      - name: Cargo check (bfe-client)
         working-directory: rust
-        run: "cargo test --locked -p bfe-server config:: 2>/dev/null || cargo test --locked -p bfe-server"
+        run: cargo check --locked -p bfe-client

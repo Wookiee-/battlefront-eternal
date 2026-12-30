@@ -1870,6 +1870,8 @@ pub struct BattleController {
     launcher_started: bool,
     /// Whether a 2D overlay was open on the previous frame (triggers full HUD quad buffer upload).
     pub overlay_was_active: bool,
+    /// End-of-round chooser is currently shown (mapChooser).
+    pub map_chooser_open: bool,
     /// Last synced `settings.interface.revision` for zero-allocation binding/flight updates.
     pub settings_revision: u64,
     /// The take-off button's name while the game pad is in use; none on keyboard and mouse.
@@ -2809,6 +2811,7 @@ impl BattleController {
             first_life_spawned: false,
             launcher_started: false,
             overlay_was_active: true,
+            map_chooser_open: false,
             settings_revision: u64::MAX,
             pad_takeoff: None,
             direct_allowed: false,
