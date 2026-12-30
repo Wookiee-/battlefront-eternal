@@ -2988,6 +2988,7 @@ impl BattleController {
     pub fn is_overlay_open(&self) -> bool {
         self.mission_overlay() || self.spawn_ctrl.is_open()
             || self.scoreboard_ctrl.model.is_open()
+            || self.map_chooser_open
             || self.pause_menu.is_open
             || self.pause_menu.waiting()
             || self.chat.is_open()
@@ -4246,6 +4247,7 @@ impl BattleController {
 
         let ui_captures_input = self.mission_overlay() || self.spawn_ctrl.is_open()
             || self.scoreboard_ctrl.model.is_open()
+            || self.map_chooser_open
             || self.pause_menu.is_open
             || self.chat.is_open();
         let active_gameplay = focused && !ui_captures_input && self.scene.spectator.is_none();
