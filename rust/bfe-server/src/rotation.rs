@@ -105,7 +105,16 @@ impl Rotation {
         if config.rotation.is_empty() {
             return Err("No battle in the rotation".into());
         }
-        let index = present_from(config, (self.index + usize::from(advance)) % config.rotation.len());
+        let sequential = (self.index + usize::from(advance)) % config.rotation.len();
+        let selected = if advance && (config.map_chooser || config.map_vote) {
+            // Chooser/vote mode: the next battle is not the saved rotation's next entry.
+            // The concrete map is supplied by the chooser/vote layer; this hook picks
+            // from the rotation as a safe fallback until that layer is wired in.
+            random_below(config.rotation.len())
+        } else {
+            sequential
+        };
+        let index = present_from(config, selected);
         let mut active = config.clone();
         active.rotation.rotate_left(index);
         // The battle and its announcement name the era a 2005 entry that left it empty plays.
